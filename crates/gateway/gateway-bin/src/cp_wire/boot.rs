@@ -255,7 +255,7 @@ fn ensure_outer_socks(vm: &JsValue) -> Result<(), Value> {
     Ok(())
 }
 
-const ETC_TARGETS: [&str; 3] = ["os-release", "localtime", "timezone"];
+const ETC_TARGETS: [&str; 4] = ["os-release", "debian_version", "localtime", "timezone"];
 
 pub const REGULAR_ETC_TARGETS_LABEL: &str = "org.vm2api.regular-etc-targets";
 
@@ -1277,14 +1277,16 @@ impl LocalSlots {
         if let (Some(u), Some(g)) = (uid, gid) {
             let _ = std::os::unix::fs::chown(&home, Some(u), Some(g));
         }
-        vm2_slot::identity::computer::scrub_retired_persona_files(
-            &self
-                .project_root
-                .join("vms")
-                .join(&id)
-                .join("kvm")
-                .join("fingerprint"),
-        );
+        if vm2_slot::identity::computer::slot_computer_os(&js, None) != "macos" {
+            vm2_slot::identity::computer::scrub_retired_persona_files(
+                &self
+                    .project_root
+                    .join("vms")
+                    .join(&id)
+                    .join("kvm")
+                    .join("fingerprint"),
+            );
+        }
         if let Some(ex) = existing.as_ref().filter(|_| !replace) {
             if let Err(e) = ensure_restart_policy(ex).await {
                 return refuse(e.to_string());
@@ -1537,9 +1539,11 @@ impl LocalSlots {
                 vm2_slot::spec::PhysicalPersonaFacts {
                     sys_dmi_id: fp_dir.join("system").join("dmi").join("id").is_dir(),
                     usr_lib_os_release: is_reg(&etc_dir.join("os-release")),
+                    etc_debian_version: is_reg(&etc_dir.join("debian_version")),
                     etc_timezone: is_reg(&etc_dir.join("timezone")),
                     proc_cpuinfo,
                     proc_meminfo,
+                    usr_sbin_ioreg: is_reg(&fp_dir.join("persona/usr/local/bin/ioreg")),
                     host_alias: !computer.hostname.trim().is_empty(),
                 }
             } else {
